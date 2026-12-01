@@ -1,0 +1,116 @@
+"use server";
+
+import { updateTag } from "next/cache";
+import { redirect } from "next/navigation";
+import { z } from "zod";
+import { getDb } from "@/db";
+import { DEMO_OWNER_EMAIL } from "@/db/seed";
+import { consumeLoginToken, createSession, findUserByEmail, requestLoginToken } from "@/lib/auth-core";
+import { requireUser, setSessionCookie, signOut } from "@/lib/auth";
+import { demoPanelEnabled, env, isPlatformAdmin } from "@/lib/env";
+import { sendLoginEmail } from "@/lib/mailer";
+import { canEditSite, findSiteById, SiteValidationError, updateSiteContent } from "@/lib/sites-repo";
+import { SITES_TAG, siteTag } from "@/lib/sites-cache";
+import { storeImage, UploadError } from "@/lib/storage";
+
+export type LoginState = { status: "idle" | "sent" | "error"; message?: string };
+
+const emailSchema = z.email();
+
+export async function requestLoginLink(_prev: LoginState, formData: FormData): Promise<LoginState> {
+  const parsed = emailSchema.safeParse(String(formData.get("email") ?? "").trim());
+  if (!parsed.success) return { status: "error", message: "Scrivi un indirizzo email valido." };
+
+  const db = await getDb();
+  const result = await requestLoginToken(db, parsed.data, { isPlatformAdmin });
+  if (result.status === "sent") {
+    try {
+      await sendLoginEmail(parsed.data, `${env.appUrl()}/admin/accedi?token=${encodeURIComponent(result.token)}`);
+    } catch (error) {
+      console.error(error);
+      return { status: "error", message: "Non siamo riusciti a inviare l'email. Riprova tra poco." };
+    }
+  }
+  // Same answer for every outcome: the form must not reveal which emails have an account.
+  return { status: "sent" };
+}
+
+export async function signInWithToken(_prev: LoginState, formData: FormData): Promise<LoginState> {
+  const token = String(formData.get("token") ?? "");
+  const session = token ? await consumeLoginToken(await getDb(), token) : null;
+  if (!session) {
+    return { status: "error", message: "Il link è scaduto o è già stato usato. Chiedine uno nuovo." };
+  }
+  await setSessionCookie(session.sessionToken, session.expiresAt);
+  redirect("/admin");
+}
+
+/** Lets visitors explore the panel on the demo sites. Saving is blocked for demo sites. */
+export async function signInAsDemo() {
+  if (!demoPanelEnabled()) redirect("/admin/login");
+  const db = await getDb();
+  const user = await findUserByEmail(db, DEMO_OWNER_EMAIL);
+  if (!user) redirect("/admin/login");
+  const session = await createSession(db, user.id);
+  await setSessionCookie(session.sessionToken, session.expiresAt);
+  redirect("/admin");
+}
+
+export async function logout() {
+  await signOut();
+  redirect("/admin/login");
+}
+
+export type SaveResult =
+  | { ok: true; savedAt: string }
+  | { ok: false; reason: "demo" | "forbidden" | "invalid" | "error"; issues?: { path: string; message: string }[] };
+
+async function authorize(siteId: string) {
+  const user = await requireUser();
+  const db = await getDb();
+  if (!z.uuid().safeParse(siteId).success) return { error: "forbidden" as const };
+  const site = await findSiteById(db, siteId);
+  if (!site || !(await canEditSite(db, user.id, siteId, user.isPlatformAdmin))) return { error: "forbidden" as const };
+  // Demo sites are a public playground: only platform admins can really change them.
+  if (site.isDemo && !user.isPlatformAdmin) return { error: "demo" as const };
+  return { db, site };
+}
+
+export async function saveSite(siteId: string, content: unknown): Promise<SaveResult> {
+  const auth = await authorize(siteId);
+  if ("error" in auth) return { ok: false, reason: auth.error! };
+  try {
+    await updateSiteContent(auth.db, siteId, content);
+  } catch (error) {
+    if (error instanceof SiteValidationError) return { ok: false, reason: "invalid", issues: error.issues };
+    console.error(error);
+    return { ok: false, reason: "error" };
+  }
+  updateTag(siteTag(siteId));
+  updateTag(SITES_TAG);
+  return { ok: true, savedAt: new Date().toISOString() };
+}
+
+export type UploadResult = { ok: true; url: string } | { ok: false; message: string };
+
+export async function uploadImage(siteId: string, formData: FormData): Promise<UploadResult> {
+  const auth = await authorize(siteId);
+  if ("error" in auth) {
+    return {
+      ok: false,
+      message:
+        auth.error === "demo"
+          ? "Nel sito dimostrativo le foto non si possono caricare."
+          : "Non hai accesso a questo sito.",
+    };
+  }
+  const file = formData.get("file");
+  if (!(file instanceof File)) return { ok: false, message: "Nessun file selezionato." };
+  try {
+    return { ok: true, url: await storeImage(siteId, file) };
+  } catch (error) {
+    if (error instanceof UploadError) return { ok: false, message: error.message };
+    console.error(error);
+    return { ok: false, message: "Caricamento non riuscito. Riprova." };
+  }
+}

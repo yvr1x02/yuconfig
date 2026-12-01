@@ -1,0 +1,13 @@
+/* Tokens for business websites. Values come from the theme's CSS variables (see content/themes.ts). */
+@theme inline {
+  --color-site-bg: var(--site-bg);
+  --color-site-surface: var(--site-surface);
+  --color-site-ink: var(--site-ink);
+  --color-site-muted: var(--site-muted);
+  --color-site-accent: var(--site-accent);
+  --color-site-accent-ink: var(--site-accent-ink);
+  --color-site-line: var(--site-line);
+  --font-site-display: var(--site-font-display);
+  --font-site-body: var(--site-font-body);
+  --radius-site: var(--site-radius);
+}

@@ -1,0 +1,47 @@
+@import "tailwindcss";
+@import "./site-tokens.css";
+
+/* YuConfig's own identity: paper, ink and an enamel-green shop sign. */
+@theme {
+  --color-paper: #f3eee4;
+  --color-paper-deep: #e9e1d2;
+  --color-ink: #1a1a17;
+  --color-ink-soft: #55524a;
+  --color-enamel: #1f4d3a;
+  --color-enamel-deep: #163a2b;
+  --color-brass: #c8963e;
+  --color-alert: #a3311f;
+  --font-display: "Instrument Serif", Georgia, serif;
+  --font-sans: "Inter Variable", system-ui, sans-serif;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background: var(--color-paper);
+  color: var(--color-ink);
+}
+
+::selection {
+  background: var(--color-brass);
+  color: var(--color-ink);
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-enamel);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}
