@@ -4,18 +4,19 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "build": "tsx scripts/db-prepare.mts && next build",
     "start": "next start",
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
     "format": "prettier --write .",
     "db:generate": "drizzle-kit generate",
-    "db:migrate": "tsx scripts/db-migrate.ts",
-    "db:seed": "tsx scripts/db-seed.ts",
-    "site:create": "tsx scripts/create-site.ts",
+    "db:migrate": "tsx scripts/db-migrate.mts",
+    "db:seed": "tsx scripts/db-seed.mts",
+    "site:create": "tsx scripts/create-site.mts",
     "demo:art": "tsx scripts/generate-demo-art.ts",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "db:prepare": "tsx scripts/db-prepare.mts"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.6.1",

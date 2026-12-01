@@ -85,15 +85,11 @@ Un esempio pronto è in `examples/osteria-di-prova.json`.
 
 ## Messa online (Vercel + Neon)
 
-1. Crea un database su Neon e copia la connection string.
-2. Applica le migrazioni e, se vuoi, inserisci le demo:
-   ```bash
-   DATABASE_URL=... pnpm db:migrate
-   DATABASE_URL=... pnpm db:seed
-   ```
-3. Su Vercel importa il repository e imposta le variabili di `.env.example`.
+1. Su Vercel importa il repository.
+2. Nella scheda **Storage** del progetto crea un database **Neon** e collegalo: `DATABASE_URL` viene aggiunta in automatico. A ogni build `pnpm db:prepare` applica le migrazioni e, se il database è vuoto, inserisce i siti demo.
+3. Imposta le altre variabili di `.env.example` (almeno `APP_URL`, `ADMIN_EMAILS`, `RESEND_API_KEY`, `MAIL_FROM`).
 4. Per le foto crea uno store **Vercel Blob**: `BLOB_READ_WRITE_TOKEN` viene aggiunto in automatico.
-5. Per le email crea una chiave su **Resend** e verifica il dominio del mittente (`MAIL_FROM`).
+5. Per le email crea una chiave su **Resend**. Senza un dominio verificato usa `MAIL_FROM="YuConfig <onboarding@resend.dev>"`: Resend consegna solo all'indirizzo con cui ti sei registrato, che basta per entrare come amministratore.
 6. **Sottodomini:** aggiungi al progetto il dominio `*.tuodominio.it` (serve un dominio tuo, con i nameserver di Vercel) e imposta `ROOT_DOMAIN=tuodominio.it`. Senza dominio i siti restano raggiungibili su `/s/<slug>`. I domini dei clienti si aggiungono al progetto Vercel e nel campo `domain` del sito.
 
 > **Nota sul piano Hobby di Vercel:** è solo per uso non commerciale. Per la demo e il portfolio va bene; per i siti di clienti paganti serve il piano Pro (o un altro hosting).
