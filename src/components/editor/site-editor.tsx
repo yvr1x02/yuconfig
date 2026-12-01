@@ -12,8 +12,9 @@ import { BLOCK_INFO, defaultTitle } from "@/content/sectors";
 import { BlockContentEditor } from "./block-content";
 import { AddressFields, ClosuresEditor, ContactFields, FoodFields, HoursEditor } from "./business";
 import { UploadContext } from "./image-field";
+import { TodayPanel } from "./today-panel";
 
-type TabId = "content" | "hours" | "general";
+type TabId = "today" | "content" | "hours" | "general";
 
 const TAB_OF_PATH = (path: string): TabId => {
   const head = path.split(".")[0];
@@ -22,7 +23,11 @@ const TAB_OF_PATH = (path: string): TabId => {
   return "general";
 };
 
-type Status = { kind: "idle" } | { kind: "saved"; at: string } | { kind: "demo" } | { kind: "error"; message: string };
+type Status =
+  | { kind: "idle" }
+  | { kind: "saved"; at: string; message?: string }
+  | { kind: "demo" }
+  | { kind: "error"; message: string };
 
 export function SiteEditor({
   siteId,
@@ -40,13 +45,14 @@ export function SiteEditor({
 }) {
   const [draft, setDraft] = useState(initial);
   const [saved, setSaved] = useState(initial);
-  const [tab, setTab] = useState<TabId>("content");
+  const [tab, setTab] = useState<TabId>("today");
   const [device, setDevice] = useState<Device>("mobile");
   const [locale, setLocale] = useState<Locale>("it");
   const [showPreview, setShowPreview] = useState(false);
   const [status, setStatus] = useState<Status>({ kind: "idle" });
   const [serverErrors, setServerErrors] = useState<Errors>({});
   const [pending, start] = useTransition();
+  const [openBlockId, setOpenBlockId] = useState<string | undefined>(initial.blocks[0]?.id);
 
   const update: Update = useCallback((fn) => {
     setDraft((d) => fn(d));
@@ -62,7 +68,7 @@ export function SiteEditor({
     return map;
   }, [validation, serverErrors]);
   const errorsByTab = useMemo(() => {
-    const count: Record<TabId, number> = { content: 0, hours: 0, general: 0 };
+    const count: Record<TabId, number> = { today: 0, content: 0, hours: 0, general: 0 };
     for (const path of Object.keys(errors)) count[TAB_OF_PATH(path)]++;
     return count;
   }, [errors]);
@@ -75,20 +81,15 @@ export function SiteEditor({
     return () => window.removeEventListener("beforeunload", handler);
   }, [dirty]);
 
-  function save() {
-    if (!validation.success) {
-      const first = validation.error.issues[0];
-      setTab(TAB_OF_PATH(first.path.join(".")));
-      setStatus({ kind: "error", message: "Alcuni campi sono da sistemare: li trovi segnati in rosso." });
-      return;
-    }
+  /** Send `next` to the server; on success it becomes the saved version. */
+  function persist(next: SiteContent, message?: string, onSaved?: (saved: SiteContent) => void) {
     start(async () => {
-      const result = await saveSite(siteId, validation.data);
+      const result = await saveSite(siteId, next);
       if (result.ok) {
-        setSaved(validation.data);
-        setDraft(validation.data);
+        setSaved(next);
+        onSaved?.(next);
         setServerErrors({});
-        setStatus({ kind: "saved", at: result.savedAt });
+        setStatus({ kind: "saved", at: result.savedAt, message });
       } else if (result.reason === "demo") {
         setStatus({ kind: "demo" });
       } else if (result.reason === "invalid") {
@@ -100,8 +101,31 @@ export function SiteEditor({
     });
   }
 
+  function save() {
+    if (!validation.success) {
+      const first = validation.error.issues[0];
+      const path = first.path.join(".");
+      setTab(TAB_OF_PATH(path));
+      const blockIndex = path.match(/^blocks\.(\d+)/)?.[1];
+      if (blockIndex !== undefined) setOpenBlockId(draft.blocks[Number(blockIndex)]?.id);
+      setStatus({ kind: "error", message: "Alcuni campi sono da sistemare: li trovi segnati in rosso." });
+      setTimeout(() => document.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus(), 120);
+      return;
+    }
+    persist(validation.data, undefined, (next) => setDraft(next));
+  }
+
+  /**
+   * One-tap actions (close today…): applied to the last saved version and saved
+   * at once, then mirrored into the draft so unsaved edits elsewhere survive.
+   */
+  function quickSave(fn: (d: SiteContent) => SiteContent, message: string) {
+    persist(fn(saved), message, () => setDraft((d) => fn(d)));
+  }
+
   const bilingual = draft.locales.includes("en");
   const tabs: { id: TabId; label: string }[] = [
+    { id: "today", label: "Oggi" },
     { id: "content", label: "Contenuti" },
     { id: "hours", label: "Orari e chiusure" },
     { id: "general", label: "Attività e contatti" },
@@ -171,7 +195,28 @@ export function SiteEditor({
             </div>
 
             <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`} className="py-8">
-              {tab === "content" && <ContentTab draft={draft} update={update} errors={errors} bilingual={bilingual} />}
+              {tab === "today" && (
+                <TodayPanel
+                  draft={draft}
+                  quickSave={quickSave}
+                  pending={pending}
+                  goToContent={(id) => {
+                    setOpenBlockId(id);
+                    setTab("content");
+                  }}
+                  goToHours={() => setTab("hours")}
+                />
+              )}
+              {tab === "content" && (
+                <ContentTab
+                  draft={draft}
+                  update={update}
+                  errors={errors}
+                  bilingual={bilingual}
+                  openBlockId={openBlockId}
+                  onToggle={setOpenBlockId}
+                />
+              )}
               {tab === "hours" && (
                 <div className="space-y-10">
                   <HoursEditor draft={draft} update={update} errors={errors} />
@@ -222,7 +267,9 @@ export function SiteEditor({
         <div className="sticky bottom-0 z-20 -mx-5 border-t border-ink/10 bg-paper/95 px-5 py-3 backdrop-blur xl:col-span-2">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <p role="status" aria-live="polite" className="text-sm">
-              {status.kind === "saved" && <span className="text-enamel">Salvato. Il sito è già aggiornato.</span>}
+              {status.kind === "saved" && (
+                <span className="text-enamel">{status.message ?? "Salvato. Il sito è già aggiornato."}</span>
+              )}
               {status.kind === "demo" && (
                 <span className="text-ink-soft">Modalità demo: le modifiche restano solo qui.</span>
               )}
@@ -261,11 +308,15 @@ function ContentTab({
   update,
   errors,
   bilingual,
+  openBlockId,
+  onToggle,
 }: {
   draft: SiteContent;
   update: Update;
   errors: Errors;
   bilingual: boolean;
+  openBlockId?: string;
+  onToggle: (id: string | undefined) => void;
 }) {
   const replace = (index: number, block: Block) =>
     update((d) => ({ ...d, blocks: d.blocks.map((b, i) => (i === index ? block : b)) }));
@@ -274,8 +325,24 @@ function ContentTab({
       <p className="text-sm text-ink-soft">Apri una sezione per cambiarne testi, prezzi e foto.</p>
       {draft.blocks.map((block, index) =>
         block.hidden ? null : (
-          <details key={block.id} className="group rounded-2xl border border-ink/10 bg-white" open={index === 0}>
-            <summary className="flex cursor-pointer items-center justify-between gap-3 px-4 py-3">
+          <details
+            key={block.id}
+            className="group scroll-mt-4 rounded-2xl border border-ink/10 bg-white"
+            open={openBlockId === block.id}
+            ref={(el) => {
+              if (el && openBlockId === block.id && !el.dataset.scrolled) {
+                el.dataset.scrolled = "1";
+                el.scrollIntoView({ behavior: "smooth", block: "start" });
+              }
+            }}
+          >
+            <summary
+              className="flex cursor-pointer items-center justify-between gap-3 px-4 py-3"
+              onClick={(e) => {
+                e.preventDefault();
+                onToggle(openBlockId === block.id ? undefined : block.id);
+              }}
+            >
               <span>
                 <span className="block font-semibold">
                   {t(block.title, "it") || defaultTitle(draft.sector, block.type, "it") || BLOCK_INFO[block.type].label}

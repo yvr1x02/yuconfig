@@ -1,36 +1,45 @@
-# YuConfig — case study draft
+# YuConfig — portfolio project page
 
-Draft for the project page of the portfolio (sections: The brief, What I built, The hard part, Result). Adjust the wording to your own voice and add a Personal comment if you want one.
+Texts for the project page of the portfolio. The "Personal comment" is a draft: rewrite it in your own words.
+
+## Card (projects list)
+
+**YuConfig**
+A website builder for local businesses: compose a site from blocks, publish it in one click, and let the owner keep it up to date from their phone.
+
+Next.js 16 · React 19 · TypeScript · Tailwind CSS v4 · Postgres (Neon) · Drizzle · Zod · Playwright
 
 ## The brief
 
-Many restaurants and shops in Arezzo still have no website, or one with last year's opening hours. They don't need a CMS: they need a page that answers the three questions customers actually ask (are you open now, what's on the menu, how do I get there) and that the owner can update from a phone in a minute.
+Many restaurants, shops and salons in Arezzo still have no website, or one with last year's opening hours. They don't need a CMS. They need a page that answers what customers actually ask (are you open now, what's on the menu, how do I get there) and that they can update in a minute from their phone.
+
+I wanted a tool that lets me build that kind of site in an hour instead of a week, without becoming the person they call every time they close for the holidays.
 
 ## What I built
 
-A starter kit that turns one Next.js app into many small business websites.
+YuConfig is one Next.js app that serves many small business websites, each on its own subdomain or domain.
 
-- **Pages built from blocks.** Ten section types (opening, about, menu, products, services, gallery, hours, text, quote, banner), each with 2–4 variants, that can be added, reordered and hidden.
-- **Style independent from structure.** Eight palettes or the client's brand colour (automatically corrected to stay readable), eight font pairings, three corner shapes, two densities. Six business types: restaurants, bars, shops, salons, B&Bs and craftspeople.
-- **"Open now" that is actually right.** Opening hours are evaluated in the Europe/Rome time zone, ranges can cross midnight, and special closures (holidays, renovations) cancel the right ranges and show up as a banner three weeks ahead.
-- **A visual configurator.** Compose the page, pick the style, fill in the details and watch the real site update on a phone or desktop frame; click a section in the preview to edit it. Visitors can try it; the admin publishes with one click.
-- **An owner panel.** Passwordless sign-in by email link; owners edit text, prices, photos, hours and closures with a live preview, while the server keeps structure and style exactly as designed.
-- **Local SEO.** schema.org `Restaurant`/`Store` data with opening hours, per-site sitemap and robots, hreflang alternates.
+- **A visual configurator.** Sites are composed from ten block types (opening, menu, products, services, gallery, hours, quotes, banners…), each with two to four variants, plus an independent style: eight palettes or a brand colour, eight font pairings, corner shapes and spacing. Click a section in the live preview to edit, move or duplicate it; every change can be undone. Publishing takes one click.
+- **An owner panel built for phones.** Passwordless sign-in by email link opens on a "Today" screen: whether the place is open, "close today" in one tap, shortcuts to the menu and photos.
+- **Sites that get the details right.** "Open now" in Rome's time zone, including after-midnight hours and holiday closures; Italian and English; schema.org data for local search; cached pages that load fast.
 
-Stack: Next.js 16 (App Router, Cache Components, proxy), React 19, Tailwind CSS v4, TypeScript, Zod, Drizzle ORM, Neon Postgres (PGlite locally), Vercel Blob, Resend, Vitest.
+Seven demo sites for invented businesses (a trattoria, a wine bar, a paper-and-ceramics shop, a bakery, a hair salon, a B&B and a carpenter's workshop) show how different the results can be.
 
 ## The hard part
 
-**One app, many sites, always fresh.** Requests are routed by host: a subdomain, a custom domain or a `/s/<slug>` path all end up on the same internal route, decided by a pure function with its own tests. Each business gets its own root layout, so `<html lang>` and styles never leak from the platform. Site data is cached per site with Next's `"use cache"` and invalidated with `updateTag()` when the owner saves, so pages are static for visitors and still update instantly. Anything that depends on the current time is computed in the browser, so a cached page can never claim a restaurant is open when it isn't.
+**One app, many sites, always fresh.** Requests are routed by host to an internal route, through a pure function with its own tests. Every site has its own root layout, so language and styles never leak from the platform. Pages are cached per site and invalidated the moment the owner saves: visitors get static pages that still update instantly. Anything that depends on the clock is computed in the browser, so a cached page never claims a closed restaurant is open.
 
-**A preview that tells the truth.** The configurator and the panel render the exact same component as the public site. Templates use container queries instead of media queries, so a 390 px frame shows the real mobile layout inside a desktop window, without iframes or a server round-trip.
+**A preview that tells the truth.** The configurator renders the same components as the live site. Templates use container queries instead of media queries, so a 390 px frame shows the real mobile layout inside a desktop window, with no iframes and no server round-trip.
 
-**Freedom without breaking things.** Any brand colour is pushed darker or lighter until text on it reaches a 4.5:1 contrast ratio, so a client's yellow can't make a button unreadable. Owners get a simple panel, and the server merges their edits into the stored design: they can change every price and photo but never the layout, even with a forged request. Content saved by the first version of the schema is upgraded on the fly.
-
-**Zero-setup development.** Without a database URL the app runs on PGlite, a WASM build of Postgres: migrations and demo data apply on first run, and the tests run against real Postgres SQL instead of mocks.
+**Freedom without breaking things.** A brand colour is darkened or lightened until text on it reaches a 4.5:1 contrast ratio. Owners can change every price and photo but never the layout: the server merges their edits into the stored design, even if a request is forged. Content saved by the first version of the schema is upgraded on the fly.
 
 ## Result
 
-- Seven demo sites (invented businesses) covering every business type and every block.
-- 60 automated tests on opening-hours logic, validation, routing, structured data, database access and sign-in.
-- From configurator to live site in one click, with the owner signing in to keep it up to date.
+- Seven demo sites covering six business types and every block.
+- 64 unit tests and 20 end-to-end tests, including WCAG 2 AA checks with axe, running in GitHub Actions on every push. The end-to-end suite caught two real bugs before release: a language switch that pointed to an internal URL in production, and a contrast issue on the home page.
+- Architecture decisions documented as ADRs in the repository.
+- Live demo: _link_ · Code: [github.com/yvr1x02/yuconfig](https://github.com/yvr1x02/yuconfig)
+
+## Personal comment (draft)
+
+This started as a way to offer websites to local shops around Arezzo and became my favourite exercise in product thinking: every feature had to work for two very different people, me composing a site on a laptop and an owner updating it from behind the counter.

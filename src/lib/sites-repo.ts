@@ -147,3 +147,9 @@ export async function canEditSite(db: Db, userId: string, siteId: string, isPlat
     .limit(1);
   return Boolean(row);
 }
+
+/** Any site with this slug, published or not (for availability checks). */
+export async function findSiteBySlugAnyState(db: Db, slug: string) {
+  const [row] = await db.select({ id: sites.id }).from(sites).where(eq(sites.slug, slug)).limit(1);
+  return row ?? null;
+}

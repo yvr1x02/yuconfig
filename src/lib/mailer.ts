@@ -5,6 +5,14 @@ import { env } from "./env";
  * in development without a key the link is printed in the terminal.
  */
 export async function sendLoginEmail(to: string, link: string) {
+  // End-to-end tests read sign-in links from a local file instead of a mailbox.
+  const outbox = process.env.MAIL_OUTBOX;
+  if (outbox) {
+    const { appendFile } = await import("node:fs/promises");
+    await appendFile(outbox, `${JSON.stringify({ to, link, at: new Date().toISOString() })}\n`);
+    return;
+  }
+
   const apiKey = process.env.RESEND_API_KEY;
   if (!apiKey) {
     // MAIL_LOG_LINKS=1 allows it in a local production build (`pnpm build && pnpm start`).

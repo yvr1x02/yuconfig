@@ -10,10 +10,11 @@ import { getCurrentUser, requireUser, setSessionCookie, signOut } from "@/lib/au
 import { demoPanelEnabled, env, isPlatformAdmin } from "@/lib/env";
 import { sendLoginEmail } from "@/lib/mailer";
 import { applyOwnerEdits } from "@/content/owner-edits";
-import { siteContentSchema } from "@/content/schema";
+import { RESERVED_SLUGS, siteContentSchema, slugSchema } from "@/content/schema";
 import { upgradeContent } from "@/content/upgrade";
 import {
   canEditSite,
+  findSiteBySlugAnyState,
   createSite,
   findSiteById,
   SiteValidationError,
@@ -175,4 +176,13 @@ export async function createSiteFromStudio(
     if (error instanceof z.ZodError) return { ok: false, message: error.issues[0].message };
     return { ok: false, message: message || "Creazione non riuscita." };
   }
+}
+
+/** Live check for the configurator's address field. */
+export async function checkSlugAvailability(slug: string): Promise<{ ok: true } | { ok: false; message: string }> {
+  const parsed = slugSchema.safeParse(slug);
+  if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
+  if (RESERVED_SLUGS.has(parsed.data)) return { ok: false, message: "Questo indirizzo è riservato" };
+  const taken = await findSiteBySlugAnyState(await getDb(), parsed.data);
+  return taken ? { ok: false, message: "Già usato da un altro sito" } : { ok: true };
 }

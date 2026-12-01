@@ -170,7 +170,7 @@ export default function HomePage() {
           <ul className="mt-12 grid gap-x-10 gap-y-10 sm:grid-cols-2 lg:grid-cols-4">
             {FEATURES.map((f, i) => (
               <li key={f.title} className="border-t border-ink/15 pt-5">
-                <span className="font-display text-xl text-brass">{String(i + 1).padStart(2, "0")}</span>
+                <span className="font-display text-xl text-enamel">{String(i + 1).padStart(2, "0")}</span>
                 <h3 className="mt-2 text-lg font-semibold">{f.title}</h3>
                 <p className="mt-2 text-ink-soft">{f.body}</p>
               </li>
@@ -194,7 +194,7 @@ export default function HomePage() {
                 ["Lo aggiorni tu", "Ferie, piatto del giorno, nuovi prodotti: dal pannello, con un link via email."],
               ].map(([title, body], i) => (
                 <li key={title} className="space-y-2">
-                  <span className="grid size-10 place-items-center rounded-full border border-brass font-display text-xl text-brass">
+                  <span className="grid size-10 place-items-center rounded-full border border-brass font-display text-xl text-paper">
                     {i + 1}
                   </span>
                   <h3 className="text-lg font-semibold">{title}</h3>

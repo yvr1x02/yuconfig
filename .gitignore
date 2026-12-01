@@ -44,3 +44,7 @@ next-env.d.ts
 # local database and dev uploads
 /.data
 /public/uploads
+
+# end-to-end test output
+/test-results
+/playwright-report

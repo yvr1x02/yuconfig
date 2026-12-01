@@ -11,6 +11,7 @@ import { blockTitle, type BlockProps } from "./blocks/shared";
 import { AboutBlock, BannerBlock, QuoteBlock, TextBlock } from "./blocks/text";
 import { ClosureNotice } from "./closure-notice";
 import { LanguageSwitch } from "./language-switch";
+import { SectionNav } from "./section-nav";
 import { SiteImage } from "./site-image";
 
 const BLOCKS: { [T in BlockType]: ComponentType<BlockProps<Extract<Block, { type: T }>>> } = {
@@ -29,9 +30,13 @@ const BLOCKS: { [T in BlockType]: ComponentType<BlockProps<Extract<Block, { type
 /** Blocks that draw their own full-width background and don't take part in the alternation. */
 const OWN_BACKGROUND = new Set<BlockType>(["hero", "banner"]);
 
+export type BlockAction = "up" | "down" | "duplicate" | "hide" | "delete" | "add-below";
+
 export type EditorHooks = {
   selectedId?: string;
+  hoveredId?: string;
   onSelect: (id: string) => void;
+  onAction?: (id: string, action: BlockAction) => void;
 };
 
 export type SiteViewProps = {
@@ -45,6 +50,8 @@ export type SiteViewProps = {
   onLocaleChange?: (locale: Locale) => void;
   /** Configurator preview: click a section to select it. */
   editor?: EditorHooks;
+  /** Public paths of each language, used until the browser knows the real address. */
+  languagePaths?: Record<Locale, string>;
 };
 
 /**
@@ -53,7 +60,15 @@ export type SiteViewProps = {
  * sites) and in the browser (configurator preview). Layout uses container
  * queries, so the preview frame shows the real mobile layout without an iframe.
  */
-export function SiteView({ content, locale, isDemo, platformUrl, onLocaleChange, editor }: SiteViewProps) {
+export function SiteView({
+  content,
+  locale,
+  isDemo,
+  platformUrl,
+  onLocaleChange,
+  editor,
+  languagePaths,
+}: SiteViewProps) {
   const d = dict(locale);
   const bilingual = content.locales.includes("en");
   const visible = content.blocks.filter((b) => !b.hidden);
@@ -95,17 +110,11 @@ export function SiteView({ content, locale, isDemo, platformUrl, onLocaleChange,
             )}
             <span className="truncate font-site-display text-xl leading-tight @3xl:text-2xl">{content.name}</span>
           </a>
-          {nav.length > 0 && (
-            <nav aria-label={d.navLabel} className="hidden items-center gap-6 text-sm @4xl:flex">
-              {nav.map((item) => (
-                <a key={item.href} href={item.href} className="text-site-muted transition-colors hover:text-site-ink">
-                  {item.label}
-                </a>
-              ))}
-            </nav>
-          )}
+          {nav.length > 0 && <SectionNav items={nav} label={d.navLabel} variant="inline" />}
           <div className="flex shrink-0 items-center gap-3">
-            {bilingual && <LanguageSwitch locale={locale} onChange={onLocaleChange} label={d.language} />}
+            {bilingual && (
+              <LanguageSwitch locale={locale} onChange={onLocaleChange} label={d.language} fallback={languagePaths} />
+            )}
             {content.contact.phone && (
               <a
                 href={telHref(content.contact.phone)}
@@ -116,6 +125,7 @@ export function SiteView({ content, locale, isDemo, platformUrl, onLocaleChange,
             )}
           </div>
         </div>
+        {nav.length > 1 && <SectionNav items={nav} label={d.navLabel} variant="row" />}
       </header>
 
       <main id="main">
@@ -124,20 +134,17 @@ export function SiteView({ content, locale, isDemo, platformUrl, onLocaleChange,
           const Component = BLOCKS[block.type] as ComponentType<BlockProps>;
           const rendered = <Component block={block} content={content} locale={locale} tone={tone} />;
           if (!editor) return <div key={block.id}>{rendered}</div>;
-          const selected = editor.selectedId === block.id;
+          const index = content.blocks.indexOf(block);
           return (
-            <div
+            <EditableBlock
               key={block.id}
-              data-block={block.id}
-              onClickCapture={(e) => {
-                e.preventDefault();
-                e.stopPropagation();
-                editor.onSelect(block.id);
-              }}
-              className={`relative cursor-pointer outline-offset-[-3px] transition-[outline-color] ${selected ? "outline-3 outline-[#2563eb]" : "outline-3 outline-transparent hover:outline-[#2563eb]/40"}`}
+              id={block.id}
+              editor={editor}
+              first={index === 0}
+              last={index === content.blocks.length - 1}
             >
               {rendered}
-            </div>
+            </EditableBlock>
           );
         })}
       </main>
@@ -197,5 +204,84 @@ function MobileActionBar({ content, locale, sticky }: { content: SiteContent; lo
         </a>
       ))}
     </nav>
+  );
+}
+
+/**
+ * Configurator wrapper: clicking selects the section instead of following its
+ * links; the selected section gets a small toolbar for the common actions.
+ */
+function EditableBlock({
+  id,
+  editor,
+  first,
+  last,
+  children,
+}: {
+  id: string;
+  editor: EditorHooks;
+  first: boolean;
+  last: boolean;
+  children: React.ReactNode;
+}) {
+  const selected = editor.selectedId === id;
+  const hovered = editor.hoveredId === id;
+  const act = (action: BlockAction) => editor.onAction?.(id, action);
+  const tool =
+    "rounded-md px-2.5 py-1.5 text-[13px] font-medium text-white transition-colors hover:bg-white/15 disabled:opacity-35 disabled:hover:bg-transparent";
+  return (
+    <div
+      data-block={id}
+      onClickCapture={(e) => {
+        if ((e.target as HTMLElement).closest("[data-editor-ui]")) return;
+        e.preventDefault();
+        e.stopPropagation();
+        editor.onSelect(id);
+      }}
+      className={`relative cursor-pointer outline-3 outline-offset-[-3px] transition-[outline-color] ${
+        selected
+          ? "outline-[#2563eb]"
+          : hovered
+            ? "outline-[#2563eb]/50"
+            : "outline-transparent hover:outline-[#2563eb]/40"
+      }`}
+    >
+      {children}
+      {selected && editor.onAction && (
+        <div
+          data-editor-ui
+          role="toolbar"
+          aria-label="Azioni sulla sezione"
+          className="absolute top-3 right-3 z-40 flex items-center gap-0.5 rounded-lg bg-[#1d4ed8] p-1 font-sans shadow-lg"
+        >
+          <button type="button" className={tool} disabled={first} onClick={() => act("up")} aria-label="Sposta su">
+            ↑
+          </button>
+          <button type="button" className={tool} disabled={last} onClick={() => act("down")} aria-label="Sposta giù">
+            ↓
+          </button>
+          <button type="button" className={tool} onClick={() => act("duplicate")}>
+            Duplica
+          </button>
+          <button type="button" className={tool} onClick={() => act("hide")}>
+            Nascondi
+          </button>
+          <button type="button" className={tool} onClick={() => act("delete")}>
+            Elimina
+          </button>
+        </div>
+      )}
+      {selected && editor.onAction && (
+        <div data-editor-ui className="absolute bottom-0 left-1/2 z-40 -translate-x-1/2 translate-y-1/2">
+          <button
+            type="button"
+            onClick={() => act("add-below")}
+            className="rounded-full bg-[#1d4ed8] px-4 py-1.5 font-sans text-[13px] font-medium text-white shadow-lg hover:bg-[#1e40af]"
+          >
+            + Aggiungi sezione qui sotto
+          </button>
+        </div>
+      )}
+    </div>
   );
 }

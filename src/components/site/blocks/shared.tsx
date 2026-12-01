@@ -33,7 +33,7 @@ export function Section({
     <section
       id={block.id}
       aria-labelledby={labelledBy ? `${block.id}-title` : undefined}
-      className={`scroll-mt-20 ${tone === "surface" ? "border-y border-site-line bg-site-surface" : ""} ${className}`}
+      className={`scroll-mt-28 ${tone === "surface" ? "border-y border-site-line bg-site-surface" : ""} ${className}`}
     >
       <div className="mx-auto max-w-6xl px-5 py-site">{children}</div>
     </section>

@@ -84,7 +84,16 @@ async function Site({ params }: Props) {
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdScript(jsonLd) }} />
-      <SiteView content={site.content} locale={locale} isDemo={site.isDemo} platformUrl={env.appUrl()} />
+      <SiteView
+        content={site.content}
+        locale={locale}
+        isDemo={site.isDemo}
+        platformUrl={env.appUrl()}
+        languagePaths={{
+          it: new URL(publicSiteUrl(site, "it")).pathname,
+          en: new URL(publicSiteUrl(site, "en")).pathname,
+        }}
+      />
     </>
   );
 }

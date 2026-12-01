@@ -1,25 +1,40 @@
 "use client";
 
-import { usePathname } from "next/navigation";
+import { useSyncExternalStore } from "react";
 import type { Locale } from "@/content/schema";
 
+const noop = () => () => {};
+
 /**
- * Works on both public URL shapes: `/s/<slug>[/en]` on the platform domain and
- * `/[en]` on a subdomain or custom domain. In the configurator preview the
- * parent passes `onChange` and no navigation happens.
+ * Links to the Italian and English versions. The public address depends on how
+ * the site is reached (`/s/<slug>[/en]` on the platform, `/[en]` on a subdomain
+ * or custom domain) and the page is served from an internal rewritten path, so
+ * the links are built from the address in the browser. During server rendering
+ * the `fallback` paths are used. In the configurator preview the parent passes
+ * `onChange` and no navigation happens.
  */
 export function LanguageSwitch({
   locale,
   onChange,
   label,
+  fallback,
 }: {
   locale: Locale;
   onChange?: (locale: Locale) => void;
   label: string;
+  fallback?: Record<Locale, string>;
 }) {
-  const pathname = usePathname() ?? "/";
-  const base = pathname.replace(/\/en\/?$/, "").replace(/\/$/, "");
-  const href = (target: Locale) => (target === "en" ? `${base}/en` : base || "/");
+  const pathname = useSyncExternalStore(
+    noop,
+    () => window.location.pathname,
+    () => null,
+  );
+
+  const href = (target: Locale) => {
+    if (pathname === null) return fallback?.[target] ?? (target === "en" ? "en" : ".");
+    const base = pathname.replace(/\/en\/?$/, "").replace(/\/$/, "");
+    return target === "en" ? `${base}/en` : base || "/";
+  };
 
   return (
     <nav

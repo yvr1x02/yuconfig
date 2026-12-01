@@ -1,13 +1,25 @@
 # YuConfig
 
-Strumento per creare e gestire i siti di attività locali: ristoranti, bar, negozi, parrucchieri ed estetisti, B&B, artigiani. È un'unica app Next.js che serve molti siti, uno per sottodominio o dominio.
+[![CI](https://github.com/yvr1x02/yuconfig/actions/workflows/ci.yml/badge.svg)](https://github.com/yvr1x02/yuconfig/actions/workflows/ci.yml)
+
+Strumento per creare e gestire i siti di attività locali: ristoranti, bar, negozi, parrucchieri ed estetisti, B&B, artigiani. È un'unica app Next.js che serve molti siti, uno per sottodominio o dominio: un configuratore a blocchi per comporli e pubblicarli, un pannello semplice perché il titolare li aggiorni dal telefono.
+
+![Il configuratore: a sinistra le impostazioni della sezione selezionata, a destra l'anteprima dal vivo con la barra delle azioni](docs/screenshots/configurator.png)
+
+![Quattro siti demo su telefono, ognuno con struttura, palette e caratteri diversi](docs/screenshots/sites-mobile.png)
+
+<p align="center">
+  <img src="docs/screenshots/owner-today.png" width="300" alt="Il pannello del titolare su telefono, aperto sulla scheda Oggi">
+</p>
+
+## In breve
 
 - **Pagina a blocchi.** Dieci tipi di sezione (apertura, chi siamo, menù, prodotti, servizi, galleria, orari e contatti, testo, citazione, avviso): si aggiungono, si riordinano, si nascondono e ognuno ha 2–4 varianti.
 - **Stile indipendente dalla struttura.** 8 palette o il colore del marchio, con il contrasto corretto in automatico; 8 coppie di caratteri; angoli squadrati, morbidi o rotondi; spazi ariosi o compatti; logo.
 - **“Aperto ora”** calcolato sul fuso di Roma, anche per gli orari dopo mezzanotte, e chiusure straordinarie mostrate in cima al sito.
 - **Italiano e inglese** per ogni testo, con ripiego automatico sull'italiano.
-- **Configuratore** (`/crea`): componi la pagina, scegli lo stile, compila i dati e guarda il sito dal vivo; clicca una sezione nell'anteprima per modificarla. Chi visita può provarlo; tu (amministratore) lo pubblichi con un clic.
-- **Pannello per il titolare** (`/admin`): accesso con link via email; il titolare cambia testi, prezzi, foto, orari e chiusure, ma non la struttura né lo stile.
+- **Configuratore** (`/crea`): componi la pagina, scegli lo stile, compila i dati e guarda il sito dal vivo. Clicchi una sezione nell'anteprima per modificarla, spostarla, duplicarla o aggiungerne una sotto; tutto si annulla con ⌘/Ctrl Z. Chi visita può provarlo; tu (amministratore) lo pubblichi con un clic, con il controllo dell'indirizzo mentre scrivi.
+- **Pannello per il titolare** (`/admin`): accesso con link via email. Si apre su "Oggi": stato del locale, "Chiudi oggi" o "Chiudi domani" con un tocco, scorciatoie alle sezioni. Il titolare cambia testi, prezzi, foto, orari e chiusure, ma non la struttura né lo stile.
 - **SEO locale**: dati strutturati schema.org per tipo di attività, sitemap e robots per ogni sito, link hreflang.
 
 ## Il flusso
@@ -28,7 +40,7 @@ pnpm install
 pnpm dev
 ```
 
-Non serve configurare niente: senza `DATABASE_URL` l'app usa **PGlite** (Postgres incorporato) in `.data/pglite`, applica le migrazioni e inserisce da sola i quattro siti dimostrativi.
+Non serve configurare niente: senza `DATABASE_URL` l'app usa **PGlite** (Postgres incorporato) in `.data/pglite`, applica le migrazioni e inserisce da sola i sette siti dimostrativi.
 
 | Indirizzo                              | Cosa c'è                                                                                     |
 | -------------------------------------- | -------------------------------------------------------------------------------------------- |
@@ -42,17 +54,20 @@ Non serve configurare niente: senza `DATABASE_URL` l'app usa **PGlite** (Postgre
 
 ## Comandi
 
-| Comando                                        | Cosa fa                                                    |
-| ---------------------------------------------- | ---------------------------------------------------------- |
-| `pnpm dev`                                     | Server di sviluppo                                         |
-| `pnpm build` / `pnpm start`                    | Build e avvio di produzione                                |
-| `pnpm test`                                    | Test (Vitest), database compreso con PGlite in memoria     |
-| `pnpm lint` / `pnpm typecheck`                 | ESLint e TypeScript                                        |
-| `pnpm db:generate`                             | Nuova migrazione dopo una modifica a `src/db/schema.ts`    |
-| `pnpm db:migrate`                              | Applica le migrazioni al database in `DATABASE_URL` (Neon) |
-| `pnpm db:seed`                                 | Inserisce i siti dimostrativi                              |
-| `pnpm site:create <file.json> --owner <email>` | Crea un sito da una configurazione esportata               |
-| `pnpm demo:art`                                | Rigenera le illustrazioni dei siti demo                    |
+| Comando                                        | Cosa fa                                                                                       |
+| ---------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| `pnpm dev`                                     | Server di sviluppo                                                                            |
+| `pnpm build` / `pnpm start`                    | Build e avvio di produzione                                                                   |
+| `pnpm test`                                    | Test (Vitest), database compreso con PGlite in memoria                                        |
+| `pnpm build && pnpm test:e2e`                  | Test end-to-end (Playwright) su una build di produzione, con controlli di accessibilità (axe) |
+| `pnpm lint` / `pnpm typecheck`                 | ESLint e TypeScript                                                                           |
+| `pnpm db:generate`                             | Nuova migrazione dopo una modifica a `src/db/schema.ts`                                       |
+| `pnpm db:migrate`                              | Applica le migrazioni al database in `DATABASE_URL` (Neon)                                    |
+| `pnpm db:seed`                                 | Inserisce i siti dimostrativi                                                                 |
+| `pnpm site:create <file.json> --owner <email>` | Crea un sito da una configurazione esportata                                                  |
+| `pnpm demo:art`                                | Rigenera le illustrazioni dei siti demo                                                       |
+
+La prima volta, per i test end-to-end, scarica il browser con `pnpm exec playwright install chromium`.
 
 ## Creare un sito da terminale
 
@@ -104,6 +119,12 @@ drizzle/               migrazioni SQL
 docs/adr/              decisioni architetturali
 tests/                 test Vitest
 ```
+
+## Qualità
+
+- **Test unitari** (Vitest): orari e "aperto ora", schema e migrazione dei contenuti, stile e contrasto, routing, dati strutturati, database e accesso, cronologia del configuratore.
+- **Test end-to-end** (Playwright, cartella `e2e/`): siti pubblici, configuratore, pubblicazione da amministratore, pannello del titolare, telefono, e controllo di accessibilità WCAG 2 AA con axe sulle pagine principali.
+- **CI** (GitHub Actions): lint, tipi, test unitari e build a ogni push; poi i test end-to-end su una build di produzione.
 
 ## Decisioni
 
