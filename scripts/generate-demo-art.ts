@@ -13,6 +13,9 @@ const palettes: Record<string, Palette> = {
   lume: ["#1B1613", "#D4A24C", "#6B2D2A", "#3A2C24", "#F1E8DA"],
   ottobre: ["#EFEDE6", "#1F3A8A", "#C9B79C", "#8FA3C7", "#111111"],
   granaio: ["#EEF1E4", "#2F7D4F", "#D9A441", "#A0522D", "#1E2A1E"],
+  ciocca: ["#FCF1EA", "#B4473A", "#E8B4A0", "#F2D0C0", "#3A1F1A"],
+  rondini: ["#252920", "#C9B458", "#6B7A3A", "#3A3F31", "#ECEBDD"],
+  legnovivo: ["#1A2025", "#6FB7C9", "#8A6A4A", "#2C353C", "#E8EDF1"],
 };
 
 function rng(seed: number) {
@@ -66,6 +69,14 @@ const files: [string, keyof typeof palettes][] = [
   ["granaio-pagnotta", "granaio"],
   ["granaio-schiacciata", "granaio"],
   ["granaio-cantucci", "granaio"],
+  ["ciocca-hero", "ciocca"],
+  ["rondini-hero", "rondini"],
+  ["rondini-glicine", "rondini"],
+  ["rondini-fienile", "rondini"],
+  ["legnovivo-hero", "legnovivo"],
+  ["legnovivo-tavolo", "legnovivo"],
+  ["legnovivo-libreria", "legnovivo"],
+  ["legnovivo-sedia", "legnovivo"],
 ];
 
 const out = join(process.cwd(), "public", "demo");

@@ -1,0 +1,16 @@
+{
+  "sector": "restaurant",
+  "theme": "notte",
+  "name": "Vecchio Sito",
+  "tagline": { "it": "Uno slogan" },
+  "about": { "it": "Una storia" },
+  "locales": ["it"],
+  "address": { "street": "Via Roma 1", "city": "Arezzo", "postalCode": "52100", "province": "AR", "country": "IT" },
+  "contact": { "phone": "+39 0575 123456" },
+  "hours": { "mon": [], "tue": [{ "from": "19:00", "to": "23:00" }], "wed": [], "thu": [], "fri": [], "sat": [], "sun": [] },
+  "closures": [],
+  "hero": { "src": "/demo/lume-hero.svg", "alt": { "it": "Foto" } },
+  "gallery": [],
+  "cuisine": [],
+  "menu": [{ "id": "a", "name": { "it": "Antipasti" }, "items": [{ "id": "x", "name": { "it": "Crostini" }, "price": 8, "allergens": [], "tags": [] }] }]
+}

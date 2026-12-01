@@ -1,4 +1,5 @@
-import { WEEKDAYS, t, type Locale, type SiteContent, type Weekday } from "./schema";
+import { heroOf, WEEKDAYS, t, type Locale, type SiteContent, type Weekday } from "./schema";
+import { SECTORS_BY_ID } from "./sectors";
 
 const SCHEMA_DAY: Record<Weekday, string> = {
   mon: "Monday",
@@ -36,14 +37,18 @@ export function buildJsonLd(content: SiteContent, pageUrl: string, locale: Local
   }));
 
   const sameAs = [content.contact.instagram, content.contact.facebook].filter(Boolean);
+  const hero = heroOf(content);
+  const image = hero?.image?.src ?? content.logo?.src;
+  const hasMenu = content.blocks.some((b) => b.type === "menu" && !b.hidden);
+  const isFoodPlace = content.sector === "restaurant" || content.sector === "bar";
 
   return {
     "@context": "https://schema.org",
-    "@type": content.sector === "restaurant" ? "Restaurant" : "Store",
+    "@type": SECTORS_BY_ID[content.sector].schemaType,
     name: content.name,
-    description: t(content.tagline, locale),
+    description: t(hero?.tagline, locale),
     url: pageUrl,
-    image: [absolute(content.hero.src, origin)],
+    ...(image ? { image: [absolute(image, origin)] } : {}),
     telephone: content.contact.phone?.replace(/\s+/g, ""),
     email: content.contact.email,
     address: {
@@ -59,12 +64,12 @@ export function buildJsonLd(content: SiteContent, pageUrl: string, locale: Local
       : {}),
     openingHoursSpecification: [...openingHoursSpecification, ...specialClosures],
     ...(sameAs.length ? { sameAs } : {}),
-    ...(content.sector === "restaurant"
+    ...(content.priceRange ? { priceRange: content.priceRange } : {}),
+    ...(isFoodPlace
       ? {
           servesCuisine: content.cuisine.length ? content.cuisine : undefined,
-          priceRange: content.priceRange,
           acceptsReservations: Boolean(content.contact.bookingUrl || content.contact.phone),
-          hasMenu: `${pageUrl}#menu`,
+          ...(hasMenu ? { hasMenu: `${pageUrl}#menu` } : {}),
         }
       : {}),
   };

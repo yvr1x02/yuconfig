@@ -71,7 +71,7 @@ describe("structured data", () => {
     expect(ld.address.postalCode).toBe("52100");
     expect(ld.telephone).toBe("+390575000001");
     expect(ld.openingHoursSpecification.length).toBeGreaterThan(5);
-    expect(ld.image[0]).toBe("https://mulino-vecchio.yuconfig.it/demo/mulino-hero.svg");
+    expect(ld.image?.[0]).toBe("https://mulino-vecchio.yuconfig.it/demo/mulino-hero.svg");
   });
   it("cannot break out of the script tag", () => {
     expect(jsonLdScript({ x: "</script><script>alert(1)</script>" })).not.toContain("</script>");

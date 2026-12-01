@@ -5,17 +5,20 @@ import { saveSite } from "@/app/(platform)/admin/actions";
 import { DeviceToggle, PreviewFrame, type Device } from "@/components/configurator/preview-frame";
 import { SiteView } from "@/components/site/site-view";
 import { buttonClass } from "@/components/ui/form";
-import { siteContentSchema, type Locale, type SiteContent } from "@/content/schema";
+import { siteContentSchema, t, type Block, type Locale, type SiteContent } from "@/content/schema";
 import type { Errors, Update } from "./shared";
-import { GeneralTab, HoursTab, MenuTab, PhotosTab, ProductsTab } from "./tabs";
+import { Fieldset, TextField } from "@/components/ui/form";
+import { BLOCK_INFO, defaultTitle } from "@/content/sectors";
+import { BlockContentEditor } from "./block-content";
+import { AddressFields, ClosuresEditor, ContactFields, FoodFields, HoursEditor } from "./business";
+import { UploadContext } from "./image-field";
 
-type TabId = "general" | "hours" | "items" | "photos";
+type TabId = "content" | "hours" | "general";
 
 const TAB_OF_PATH = (path: string): TabId => {
   const head = path.split(".")[0];
   if (head === "hours" || head === "closures") return "hours";
-  if (head === "menu" || head === "categories") return "items";
-  if (head === "hero" || head === "gallery") return "photos";
+  if (head === "blocks") return "content";
   return "general";
 };
 
@@ -26,15 +29,18 @@ export function SiteEditor({
   initial,
   publicUrl,
   readOnly,
+  studioUrl,
 }: {
   siteId: string;
   initial: SiteContent;
   publicUrl: string;
   readOnly: boolean;
+  /** Admins: link to change structure and style in the configurator. */
+  studioUrl?: string;
 }) {
   const [draft, setDraft] = useState(initial);
   const [saved, setSaved] = useState(initial);
-  const [tab, setTab] = useState<TabId>("general");
+  const [tab, setTab] = useState<TabId>("content");
   const [device, setDevice] = useState<Device>("mobile");
   const [locale, setLocale] = useState<Locale>("it");
   const [showPreview, setShowPreview] = useState(false);
@@ -56,7 +62,7 @@ export function SiteEditor({
     return map;
   }, [validation, serverErrors]);
   const errorsByTab = useMemo(() => {
-    const count: Record<TabId, number> = { general: 0, hours: 0, items: 0, photos: 0 };
+    const count: Record<TabId, number> = { content: 0, hours: 0, general: 0 };
     for (const path of Object.keys(errors)) count[TAB_OF_PATH(path)]++;
     return count;
   }, [errors]);
@@ -96,136 +102,201 @@ export function SiteEditor({
 
   const bilingual = draft.locales.includes("en");
   const tabs: { id: TabId; label: string }[] = [
-    { id: "general", label: "Generale" },
+    { id: "content", label: "Contenuti" },
     { id: "hours", label: "Orari e chiusure" },
-    { id: "items", label: draft.sector === "restaurant" ? "Menù" : "Prodotti" },
-    { id: "photos", label: "Foto" },
+    { id: "general", label: "Attività e contatti" },
   ];
-  const tabProps = { draft, update, errors, bilingual, siteId, readOnly };
 
   return (
-    <div className="mx-auto grid max-w-7xl gap-8 px-5 py-8 xl:grid-cols-[minmax(0,1fr)_26rem]">
-      <div className="min-w-0">
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <h1 className="font-display text-4xl leading-tight sm:text-5xl">{draft.name || "Senza nome"}</h1>
-            <a
-              href={publicUrl}
-              target="_blank"
-              rel="noopener"
-              className="text-sm text-ink-soft underline-offset-4 hover:underline"
-            >
-              {publicUrl.replace(/^https?:\/\//, "")} ↗
-            </a>
-          </div>
-          <button
-            type="button"
-            className={`${buttonClass.secondary} xl:hidden`}
-            onClick={() => setShowPreview((v) => !v)}
-          >
-            {showPreview ? "Torna alle modifiche" : "Anteprima"}
-          </button>
-        </div>
-
-        {readOnly && (
-          <p className="mt-6 rounded-xl border border-brass/40 bg-brass/10 p-4 text-sm">
-            <strong>Sito dimostrativo.</strong> Puoi cambiare tutto e vedere il risultato nell&apos;anteprima, ma le
-            modifiche non vengono salvate.
-          </p>
-        )}
-
-        <div className={showPreview ? "hidden xl:block" : ""}>
-          <div role="tablist" aria-label="Sezioni" className="mt-8 flex gap-1 overflow-x-auto border-b border-ink/10">
-            {tabs.map((t) => (
-              <button
-                key={t.id}
-                role="tab"
-                type="button"
-                id={`tab-${t.id}`}
-                aria-selected={tab === t.id}
-                aria-controls={`panel-${t.id}`}
-                onClick={() => setTab(t.id)}
-                className={`-mb-px shrink-0 border-b-2 px-4 py-3 text-sm font-medium transition-colors ${tab === t.id ? "border-enamel text-ink" : "border-transparent text-ink-soft hover:text-ink"}`}
+    <UploadContext.Provider value={{ siteId, canUpload: !readOnly }}>
+      <div className="mx-auto grid max-w-7xl gap-8 px-5 py-8 xl:grid-cols-[minmax(0,1fr)_26rem]">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <h1 className="font-display text-4xl leading-tight sm:text-5xl">{draft.name || "Senza nome"}</h1>
+              <a
+                href={publicUrl}
+                target="_blank"
+                rel="noopener"
+                className="text-sm text-ink-soft underline-offset-4 hover:underline"
               >
-                {t.label}
-                {errorsByTab[t.id] > 0 && (
-                  <span
-                    className="ml-2 rounded-full bg-alert px-1.5 py-0.5 text-[0.7rem] text-white"
-                    aria-label={`${errorsByTab[t.id]} errori`}
-                  >
-                    {errorsByTab[t.id]}
-                  </span>
-                )}
-              </button>
-            ))}
+                {publicUrl.replace(/^https?:\/\//, "")} ↗
+              </a>
+              {studioUrl && (
+                <a href={studioUrl} className="ml-4 text-sm font-medium text-enamel underline-offset-4 hover:underline">
+                  Cambia struttura e stile nel configuratore
+                </a>
+              )}
+            </div>
+            <button
+              type="button"
+              className={`${buttonClass.secondary} xl:hidden`}
+              onClick={() => setShowPreview((v) => !v)}
+            >
+              {showPreview ? "Torna alle modifiche" : "Anteprima"}
+            </button>
           </div>
 
-          <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`} className="py-8">
-            {tab === "general" && <GeneralTab {...tabProps} />}
-            {tab === "hours" && <HoursTab {...tabProps} />}
-            {tab === "items" &&
-              (draft.sector === "restaurant" ? (
-                <MenuTab {...tabProps} draft={draft} />
-              ) : (
-                <ProductsTab {...tabProps} draft={draft} />
+          {readOnly && (
+            <p className="mt-6 rounded-xl border border-brass/40 bg-brass/10 p-4 text-sm">
+              <strong>Sito dimostrativo.</strong> Puoi cambiare tutto e vedere il risultato nell&apos;anteprima, ma le
+              modifiche non vengono salvate.
+            </p>
+          )}
+
+          <div className={showPreview ? "hidden xl:block" : ""}>
+            <div role="tablist" aria-label="Sezioni" className="mt-8 flex gap-1 overflow-x-auto border-b border-ink/10">
+              {tabs.map((t) => (
+                <button
+                  key={t.id}
+                  role="tab"
+                  type="button"
+                  id={`tab-${t.id}`}
+                  aria-selected={tab === t.id}
+                  aria-controls={`panel-${t.id}`}
+                  onClick={() => setTab(t.id)}
+                  className={`-mb-px shrink-0 border-b-2 px-4 py-3 text-sm font-medium transition-colors ${tab === t.id ? "border-enamel text-ink" : "border-transparent text-ink-soft hover:text-ink"}`}
+                >
+                  {t.label}
+                  {errorsByTab[t.id] > 0 && (
+                    <span
+                      className="ml-2 rounded-full bg-alert px-1.5 py-0.5 text-[0.7rem] text-white"
+                      aria-label={`${errorsByTab[t.id]} errori`}
+                    >
+                      {errorsByTab[t.id]}
+                    </span>
+                  )}
+                </button>
               ))}
-            {tab === "photos" && <PhotosTab {...tabProps} />}
+            </div>
+
+            <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`} className="py-8">
+              {tab === "content" && <ContentTab draft={draft} update={update} errors={errors} bilingual={bilingual} />}
+              {tab === "hours" && (
+                <div className="space-y-10">
+                  <HoursEditor draft={draft} update={update} errors={errors} />
+                  <ClosuresEditor draft={draft} update={update} errors={errors} bilingual={bilingual} />
+                </div>
+              )}
+              {tab === "general" && (
+                <div className="space-y-10">
+                  <Fieldset legend="Attività">
+                    <TextField
+                      label="Nome"
+                      value={draft.name}
+                      maxLength={80}
+                      error={errors["name"]}
+                      onChange={(name) => update((d) => ({ ...d, name }))}
+                    />
+                  </Fieldset>
+                  <ContactFields draft={draft} update={update} errors={errors} />
+                  <AddressFields draft={draft} update={update} errors={errors} />
+                  <FoodFields draft={draft} update={update} errors={errors} />
+                </div>
+              )}
+            </div>
           </div>
+
+          {showPreview && (
+            <div className="mt-6 xl:hidden">
+              <PreviewFrame device="mobile" height={700}>
+                <SiteView content={draft} locale={locale} onLocaleChange={setLocale} />
+              </PreviewFrame>
+            </div>
+          )}
         </div>
 
-        {showPreview && (
-          <div className="mt-6 xl:hidden">
-            <PreviewFrame device="mobile" height={700}>
+        <aside aria-label="Anteprima" className="hidden xl:block">
+          <div className="sticky top-6 space-y-3">
+            <div className="flex items-center justify-between">
+              <span className="text-sm font-medium text-ink-soft">Anteprima</span>
+              <DeviceToggle device={device} onChange={setDevice} />
+            </div>
+            <PreviewFrame device={device} height={640}>
               <SiteView content={draft} locale={locale} onLocaleChange={setLocale} />
             </PreviewFrame>
           </div>
-        )}
-      </div>
+        </aside>
 
-      <aside aria-label="Anteprima" className="hidden xl:block">
-        <div className="sticky top-6 space-y-3">
-          <div className="flex items-center justify-between">
-            <span className="text-sm font-medium text-ink-soft">Anteprima</span>
-            <DeviceToggle device={device} onChange={setDevice} />
-          </div>
-          <PreviewFrame device={device} height={640}>
-            <SiteView content={draft} locale={locale} onLocaleChange={setLocale} />
-          </PreviewFrame>
-        </div>
-      </aside>
-
-      {/* Save bar */}
-      <div className="sticky bottom-0 z-20 -mx-5 border-t border-ink/10 bg-paper/95 px-5 py-3 backdrop-blur xl:col-span-2">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <p role="status" aria-live="polite" className="text-sm">
-            {status.kind === "saved" && <span className="text-enamel">Salvato. Il sito è già aggiornato.</span>}
-            {status.kind === "demo" && (
-              <span className="text-ink-soft">Modalità demo: le modifiche restano solo qui.</span>
-            )}
-            {status.kind === "error" && <span className="text-alert">{status.message}</span>}
-            {status.kind === "idle" && (
-              <span className="text-ink-soft">{dirty ? "Modifiche non salvate" : "Nessuna modifica"}</span>
-            )}
-          </p>
-          <div className="flex gap-2">
-            <button
-              type="button"
-              className={buttonClass.ghost}
-              disabled={!dirty || pending}
-              onClick={() => {
-                setDraft(saved);
-                setServerErrors({});
-                setStatus({ kind: "idle" });
-              }}
-            >
-              Annulla modifiche
-            </button>
-            <button type="button" className={buttonClass.primary} disabled={!dirty || pending} onClick={save}>
-              {pending ? "Salvataggio…" : "Salva e pubblica"}
-            </button>
+        {/* Save bar */}
+        <div className="sticky bottom-0 z-20 -mx-5 border-t border-ink/10 bg-paper/95 px-5 py-3 backdrop-blur xl:col-span-2">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p role="status" aria-live="polite" className="text-sm">
+              {status.kind === "saved" && <span className="text-enamel">Salvato. Il sito è già aggiornato.</span>}
+              {status.kind === "demo" && (
+                <span className="text-ink-soft">Modalità demo: le modifiche restano solo qui.</span>
+              )}
+              {status.kind === "error" && <span className="text-alert">{status.message}</span>}
+              {status.kind === "idle" && (
+                <span className="text-ink-soft">{dirty ? "Modifiche non salvate" : "Nessuna modifica"}</span>
+              )}
+            </p>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                className={buttonClass.ghost}
+                disabled={!dirty || pending}
+                onClick={() => {
+                  setDraft(saved);
+                  setServerErrors({});
+                  setStatus({ kind: "idle" });
+                }}
+              >
+                Annulla modifiche
+              </button>
+              <button type="button" className={buttonClass.primary} disabled={!dirty || pending} onClick={save}>
+                {pending ? "Salvataggio…" : "Salva e pubblica"}
+              </button>
+            </div>
           </div>
         </div>
       </div>
+    </UploadContext.Provider>
+  );
+}
+
+/** Owners edit the content of each section; structure and style stay as designed. */
+function ContentTab({
+  draft,
+  update,
+  errors,
+  bilingual,
+}: {
+  draft: SiteContent;
+  update: Update;
+  errors: Errors;
+  bilingual: boolean;
+}) {
+  const replace = (index: number, block: Block) =>
+    update((d) => ({ ...d, blocks: d.blocks.map((b, i) => (i === index ? block : b)) }));
+  return (
+    <div className="space-y-3">
+      <p className="text-sm text-ink-soft">Apri una sezione per cambiarne testi, prezzi e foto.</p>
+      {draft.blocks.map((block, index) =>
+        block.hidden ? null : (
+          <details key={block.id} className="group rounded-2xl border border-ink/10 bg-white" open={index === 0}>
+            <summary className="flex cursor-pointer items-center justify-between gap-3 px-4 py-3">
+              <span>
+                <span className="block font-semibold">
+                  {t(block.title, "it") || defaultTitle(draft.sector, block.type, "it") || BLOCK_INFO[block.type].label}
+                </span>
+                <span className="block text-xs text-ink-soft">{BLOCK_INFO[block.type].label}</span>
+              </span>
+              {Object.keys(errors).some((p) => p.startsWith(`blocks.${index}.`)) && (
+                <span className="rounded-full bg-alert px-2 py-0.5 text-xs text-white">Da sistemare</span>
+              )}
+            </summary>
+            <div className="border-t border-ink/10 p-4">
+              <BlockContentEditor
+                block={block}
+                onChange={(next) => replace(index, next)}
+                bilingual={bilingual}
+                error={(path) => errors[`blocks.${index}.${path}`]}
+              />
+            </div>
+          </details>
+        ),
+      )}
     </div>
   );
 }

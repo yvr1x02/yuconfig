@@ -38,6 +38,7 @@ async function Editor({ params }: Pick<PageProps<"/admin/sito/[id]">, "params">)
         initial={site.content}
         publicUrl={publicSiteUrl(site)}
         readOnly={site.isDemo && !user.isPlatformAdmin}
+        studioUrl={user.isPlatformAdmin ? `/crea?site=${site.id}` : undefined}
       />
     </>
   );

@@ -2,7 +2,8 @@ import type { Allergen, Locale, MenuItem, Weekday } from "./schema";
 
 const dictionary = {
   it: {
-    nav: { menu: "Menù", products: "Prodotti", about: "Chi siamo", hours: "Orari", where: "Dove siamo" },
+    navLabel: "Sezioni",
+    from: "da",
     openNow: "Aperto ora",
     closedNow: "Chiuso ora",
     closesAt: (time: string) => `chiude alle ${time}`,
@@ -12,14 +13,9 @@ const dictionary = {
     closedToday: "Oggi chiusura straordinaria",
     call: "Chiama",
     whatsapp: "WhatsApp",
-    book: "Prenota un tavolo",
     write: "Scrivici",
     directions: "Indicazioni",
-    aboutTitle: "Chi siamo",
-    menuTitle: "Il menù",
     menuNote: "Prezzi in euro, coperto incluso. Chiedi al personale per intolleranze e allergie.",
-    productsTitle: "In bottega",
-    galleryTitle: "Uno sguardo",
     hoursTitle: "Orari",
     whereTitle: "Dove siamo",
     closed: "Chiuso",
@@ -64,7 +60,8 @@ const dictionary = {
     } satisfies Record<MenuItem["tags"][number], string>,
   },
   en: {
-    nav: { menu: "Menu", products: "Products", about: "About", hours: "Hours", where: "Find us" },
+    navLabel: "Sections",
+    from: "from",
     openNow: "Open now",
     closedNow: "Closed now",
     closesAt: (time: string) => `closes at ${time}`,
@@ -74,14 +71,9 @@ const dictionary = {
     closedToday: "Closed today for a special closure",
     call: "Call",
     whatsapp: "WhatsApp",
-    book: "Book a table",
     write: "Email us",
     directions: "Directions",
-    aboutTitle: "About us",
-    menuTitle: "Menu",
     menuNote: "Prices in euro, cover charge included. Please ask our staff about allergies and intolerances.",
-    productsTitle: "In the shop",
-    galleryTitle: "A look inside",
     hoursTitle: "Opening hours",
     whereTitle: "Find us",
     closed: "Closed",
@@ -143,6 +135,14 @@ export function formatShortDate(isoDate: string, locale: Locale): string {
   return new Intl.DateTimeFormat(intlLocale(locale), { day: "numeric", month: "short", timeZone: "UTC" }).format(
     new Date(`${isoDate}T12:00:00Z`),
   );
+}
+
+/** 90 → "1 h 30 min" */
+export function formatDuration(minutes: number): string {
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  if (!h) return `${m} min`;
+  return m ? `${h} h ${m} min` : `${h} h`;
 }
 
 export function telHref(phone: string) {

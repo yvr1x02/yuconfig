@@ -1,4 +1,5 @@
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
+import { upgradeContent } from "@/content/upgrade";
 import {
   siteContentSchema,
   slugSchema,
@@ -27,6 +28,19 @@ const columns = {
   isDemo: sites.isDemo,
 };
 
+/** Content written by older versions is upgraded on read; broken rows are skipped. */
+function normalize<T extends { content: unknown; slug: string }>(
+  row: T | undefined,
+): (T & { content: SiteContent }) | null {
+  if (!row) return null;
+  const parsed = siteContentSchema.safeParse(upgradeContent(row.content));
+  if (!parsed.success) {
+    console.error(`[yuconfig] contenuto non valido per "${row.slug}"`, parsed.error.issues.slice(0, 3));
+    return null;
+  }
+  return { ...row, content: parsed.data };
+}
+
 /** Site keys are a slug, or `~` followed by a custom domain (set by the proxy). */
 export async function findSiteByKey(db: Db, key: string): Promise<SiteRecord | null> {
   const where = key.startsWith("~") ? eq(sites.domain, key.slice(1).toLowerCase()) : eq(sites.slug, key);
@@ -40,7 +54,7 @@ export async function findSiteByKey(db: Db, key: string): Promise<SiteRecord | n
 
 export async function findSiteById(db: Db, id: string): Promise<SiteRecord | null> {
   const [row] = await db.select(columns).from(sites).where(eq(sites.id, id)).limit(1);
-  return row ?? null;
+  return normalize(row);
 }
 
 export async function listPublishedSites(db: Db) {
@@ -66,7 +80,7 @@ export class SiteValidationError extends Error {
 }
 
 export function validateContent(input: unknown): SiteContent {
-  const parsed = siteContentSchema.safeParse(input);
+  const parsed = siteContentSchema.safeParse(upgradeContent(input));
   if (!parsed.success) {
     throw new SiteValidationError(parsed.error.issues.map((i) => ({ path: i.path.join("."), message: i.message })));
   }
@@ -77,16 +91,12 @@ export async function updateSiteContent(db: Db, id: string, input: unknown): Pro
   const current = await findSiteById(db, id);
   if (!current) throw new Error("Sito non trovato");
   const content = validateContent(input);
-  // The sector decides the template and the data shape: it can't change after creation.
-  if (content.sector !== current.content.sector) {
-    throw new SiteValidationError([{ path: "sector", message: "Il settore non si può cambiare" }]);
-  }
   const [row] = await db
     .update(sites)
     .set({ content, updatedAt: new Date() })
     .where(eq(sites.id, id))
     .returning(columns);
-  return row;
+  return { ...row, content };
 }
 
 export async function createSite(
@@ -101,6 +111,7 @@ export async function createSite(
     .insert(sites)
     .values({ slug, content, domain: input.domain?.toLowerCase(), isDemo: input.isDemo ?? false })
     .returning(columns);
+  site.content = content;
 
   if (input.ownerEmail) await addMember(db, site.id, input.ownerEmail);
   return site;

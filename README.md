@@ -1,13 +1,23 @@
 # YuConfig
 
-Starter kit per i siti di attività locali (ristoranti e negozi). È un'unica app Next.js che serve molti siti, uno per sottodominio o dominio, e comprende:
+Strumento per creare e gestire i siti di attività locali: ristoranti, bar, negozi, parrucchieri ed estetisti, B&B, artigiani. È un'unica app Next.js che serve molti siti, uno per sottodominio o dominio.
 
-- **template** per ristoranti (menù con allergeni) e negozi (vetrina prodotti), in quattro stili: Trattoria, Notte, Mercato, Atelier;
-- **“aperto ora”** calcolato sul fuso di Roma, anche per gli orari dopo mezzanotte, e chiusure straordinarie mostrate in cima al sito;
-- **italiano e inglese** per ogni testo, con ripiego automatico sull'italiano;
-- **configuratore pubblico** (`/crea`): scegli settore, stile e dati e vedi subito l'anteprima su telefono e computer;
-- **pannello per il titolare** (`/admin`): accesso con link via email, modifica di orari, chiusure, menù, prodotti e foto, pubblicazione immediata;
-- **SEO locale**: dati strutturati schema.org (`Restaurant` / `Store`), sitemap e robots per ogni sito, link hreflang.
+- **Pagina a blocchi.** Dieci tipi di sezione (apertura, chi siamo, menù, prodotti, servizi, galleria, orari e contatti, testo, citazione, avviso): si aggiungono, si riordinano, si nascondono e ognuno ha 2–4 varianti.
+- **Stile indipendente dalla struttura.** 8 palette o il colore del marchio, con il contrasto corretto in automatico; 8 coppie di caratteri; angoli squadrati, morbidi o rotondi; spazi ariosi o compatti; logo.
+- **“Aperto ora”** calcolato sul fuso di Roma, anche per gli orari dopo mezzanotte, e chiusure straordinarie mostrate in cima al sito.
+- **Italiano e inglese** per ogni testo, con ripiego automatico sull'italiano.
+- **Configuratore** (`/crea`): componi la pagina, scegli lo stile, compila i dati e guarda il sito dal vivo; clicca una sezione nell'anteprima per modificarla. Chi visita può provarlo; tu (amministratore) lo pubblichi con un clic.
+- **Pannello per il titolare** (`/admin`): accesso con link via email; il titolare cambia testi, prezzi, foto, orari e chiusure, ma non la struttura né lo stile.
+- **SEO locale**: dati strutturati schema.org per tipo di attività, sitemap e robots per ogni sito, link hreflang.
+
+## Il flusso
+
+1. **Componi** il sito in `/crea`: parti da un tipo di attività o da un esempio, poi sezioni, stile e dati.
+2. **Pubblica** con “Crea sito”: scegli l'indirizzo, l'email del titolare e, se c'è, il dominio. Il sito è subito online.
+3. **Il titolare lo aggiorna** da `/admin`: entra con un link via email e cambia i contenuti dal telefono.
+4. **Quando serve cambiare struttura o stile**, dal pannello (da amministratore) apri il sito nel configuratore con “Cambia struttura e stile”.
+
+Per pubblicare dal configuratore devi essere amministratore: la tua email va in `ADMIN_EMAILS`.
 
 ## Avvio in locale
 
@@ -20,13 +30,13 @@ pnpm dev
 
 Non serve configurare niente: senza `DATABASE_URL` l'app usa **PGlite** (Postgres incorporato) in `.data/pglite`, applica le migrazioni e inserisce da sola i quattro siti dimostrativi.
 
-| Indirizzo                              | Cosa c'è                                       |
-| -------------------------------------- | ---------------------------------------------- |
-| http://localhost:3000                  | Home di YuConfig                               |
-| http://localhost:3000/crea             | Configuratore                                  |
-| http://localhost:3000/s/mulino-vecchio | Sito demo (anche `lume`, `ottobre`, `granaio`) |
-| http://mulino-vecchio.localhost:3000   | Lo stesso sito su sottodominio                 |
-| http://localhost:3000/admin            | Pannello                                       |
+| Indirizzo                              | Cosa c'è                                                                                     |
+| -------------------------------------- | -------------------------------------------------------------------------------------------- |
+| http://localhost:3000                  | Home di YuConfig                                                                             |
+| http://localhost:3000/crea             | Configuratore                                                                                |
+| http://localhost:3000/s/mulino-vecchio | Sito demo (anche `lume`, `ottobre`, `granaio`, `ciocca`, `casa-delle-rondini`, `legno-vivo`) |
+| http://mulino-vecchio.localhost:3000   | Lo stesso sito su sottodominio                                                               |
+| http://localhost:3000/admin            | Pannello                                                                                     |
 
 **Entrare nel pannello in locale:** usa “Prova il pannello demo” (le modifiche ai siti demo non si salvano), oppure aggiungi la tua email a `ADMIN_EMAILS` in `.env.local`, chiedi il link e aprilo: senza `RESEND_API_KEY` il link compare nel terminale.
 
@@ -44,9 +54,11 @@ Non serve configurare niente: senza `DATABASE_URL` l'app usa **PGlite** (Postgre
 | `pnpm site:create <file.json> --owner <email>` | Crea un sito da una configurazione esportata               |
 | `pnpm demo:art`                                | Rigenera le illustrazioni dei siti demo                    |
 
-## Dal configuratore a un sito vero
+## Creare un sito da terminale
 
-1. Nel configuratore scegli settore, stile e dati, poi “Scarica la configurazione”.
+Il modo normale è il pulsante “Crea sito” del configuratore. In alternativa puoi scaricare la configurazione (“Scarica JSON”) e crearlo da terminale:
+
+1. Nel configuratore componi il sito, poi “Scarica JSON”.
 2. Crea il sito e collega il titolare:
    ```bash
    pnpm site:create trattoria-rossi.json --owner titolare@email.it --slug trattoria-rossi
@@ -80,10 +92,11 @@ src/
     (sites)/t/[locale]/[site]/   siti dei clienti (layout separato, lang per lingua)
     api/robots|sitemap/          robots.txt e sitemap.xml per ogni sito
   components/
-    site/              template: SiteView e le sezioni, uguali in pagina e in anteprima
-    configurator/      configuratore e cornice di anteprima
-    editor/            editor del pannello
-  content/             schema Zod, orari, temi, testi it/en, SEO, demo
+    site/              SiteView e i blocchi (site/blocks), uguali in pagina e in anteprima
+    studio/            configuratore: pagina a blocchi, stile, attività, pubblicazione
+    editor/            editor dei contenuti, condivisi tra configuratore e pannello
+    configurator/      cornice di anteprima telefono/computer
+  content/             schema Zod v2, stile e colori, settori, orari, testi it/en, SEO, demo
   db/                  schema Drizzle, connessione (Neon / PGlite), seed
   lib/                 accesso ai dati, autenticazione, routing, upload, email
   proxy.ts             sottodominio / dominio → sito giusto
@@ -94,4 +107,14 @@ tests/                 test Vitest
 
 ## Decisioni
 
-Le scelte principali sono in [`docs/adr`](docs/adr): un solo schema per tutto, multi-sito con proxy e cache per sito, PGlite in locale, accesso con link via email, template con container query.
+Le scelte principali sono in [`docs/adr`](docs/adr): un solo schema per tutto, multi-sito con proxy e cache per sito, PGlite in locale, accesso con link via email, template con container query, pagina a blocchi con stile separato.
+
+## Personalizzare
+
+| Vuoi cambiare…                      | Dove                                                                                                                            |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| Palette, coppie di caratteri, forme | `src/content/style.ts` (e gli elenchi in `schema.ts`)                                                                           |
+| Un blocco o le sue varianti         | `src/components/site/blocks/` e `BLOCK_INFO` in `src/content/sectors.ts`                                                        |
+| Un nuovo tipo di blocco             | schema in `schema.ts`, componente in `site/blocks`, editor in `editor/block-content.tsx`, default in `content/block-factory.ts` |
+| Un nuovo tipo di attività           | `SECTORS` in `schema.ts`, `SECTOR_LIST` in `sectors.ts`, un esempio in `content/demo`                                           |
+| Testi fissi dei siti (it/en)        | `src/content/i18n.ts`                                                                                                           |

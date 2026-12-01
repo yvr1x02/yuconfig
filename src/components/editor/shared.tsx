@@ -26,6 +26,7 @@ export function BilingualInput({
   error,
   maxLength,
   required = false,
+  placeholder,
 }: {
   label: string;
   value: { it?: string; en?: string } | undefined;
@@ -35,6 +36,7 @@ export function BilingualInput({
   error?: string;
   maxLength?: number;
   required?: boolean;
+  placeholder?: string;
 }) {
   const v = { it: value?.it ?? "", en: value?.en };
   const Tag = multiline ? "textarea" : "input";
@@ -52,6 +54,7 @@ export function BilingualInput({
             {...extra}
             value={v.it}
             maxLength={maxLength}
+            placeholder={placeholder}
             aria-invalid={error ? true : undefined}
             onChange={(e) => onChange({ ...v, it: e.target.value })}
             className={`${inputClass} ${bilingual ? "pr-10" : ""}`}

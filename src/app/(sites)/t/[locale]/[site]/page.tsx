@@ -3,9 +3,9 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { SiteView } from "@/components/site/site-view";
 import { DEMO_SLUGS } from "@/content/demo";
-import { LOCALES, t, type Locale } from "@/content/schema";
+import { heroOf, LOCALES, t, type Locale } from "@/content/schema";
 import { buildJsonLd, jsonLdScript } from "@/content/seo";
-import { THEMES_BY_ID } from "@/content/themes";
+import { resolveColors } from "@/content/style";
 import { env } from "@/lib/env";
 import { getPublicSite, getPublishedSites } from "@/lib/sites-cache";
 import { publicSiteUrl } from "@/lib/urls";
@@ -28,12 +28,16 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   if (!site) return { title: "Pagina non trovata", robots: { index: false } };
   const locale = asLocale(rawLocale);
   const { content } = site;
-  const description = t(content.tagline, locale);
+  const hero = heroOf(content);
+  const description = t(hero?.tagline, locale);
   const url = publicSiteUrl(site, locale);
-  const initial = content.name.replace(/^(trattoria|ristorante|osteria|forno|bottega|enoteca)\s+/i, "").charAt(0);
-  const accent = THEMES_BY_ID[content.theme].colors.accent;
+  const initial =
+    content.name
+      .replace(/^(trattoria|ristorante|osteria|forno|bottega|enoteca|casa)\s+/i, "")
+      .match(/[\p{L}\p{N}]/u)?.[0] ?? "•";
+  const { accent, accentInk } = resolveColors(content.style);
   const icon = `data:image/svg+xml,${encodeURIComponent(
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="${accent}"/><text x="32" y="44" font-family="Georgia,serif" font-size="38" text-anchor="middle" fill="#fff">${initial.toUpperCase()}</text></svg>`,
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="${accent}"/><text x="32" y="44" font-family="Georgia,serif" font-size="38" text-anchor="middle" fill="${accentInk}">${initial.toUpperCase()}</text></svg>`,
   )}`;
 
   return {
@@ -52,9 +56,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       siteName: content.name,
       locale: locale === "en" ? "en_GB" : "it_IT",
       type: "website",
-      images: content.hero.src.endsWith(".svg") ? undefined : [{ url: content.hero.src }],
+      images: hero?.image && !hero.image.src.endsWith(".svg") ? [{ url: hero.image.src }] : undefined,
     },
-    icons: { icon },
+    icons: { icon: content.logo && !content.logo.src.endsWith(".svg") ? content.logo.src : icon },
     // Demo businesses are invented: keep them out of search results.
     robots: site.isDemo ? { index: false, follow: true } : undefined,
   };

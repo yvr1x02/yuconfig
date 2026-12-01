@@ -6,10 +6,21 @@ import { z } from "zod";
 import { getDb } from "@/db";
 import { DEMO_OWNER_EMAIL } from "@/db/seed";
 import { consumeLoginToken, createSession, findUserByEmail, requestLoginToken } from "@/lib/auth-core";
-import { requireUser, setSessionCookie, signOut } from "@/lib/auth";
+import { getCurrentUser, requireUser, setSessionCookie, signOut } from "@/lib/auth";
 import { demoPanelEnabled, env, isPlatformAdmin } from "@/lib/env";
 import { sendLoginEmail } from "@/lib/mailer";
-import { canEditSite, findSiteById, SiteValidationError, updateSiteContent } from "@/lib/sites-repo";
+import { applyOwnerEdits } from "@/content/owner-edits";
+import { siteContentSchema } from "@/content/schema";
+import { upgradeContent } from "@/content/upgrade";
+import {
+  canEditSite,
+  createSite,
+  findSiteById,
+  SiteValidationError,
+  updateSiteContent,
+  validateContent,
+} from "@/lib/sites-repo";
+import { publicSiteUrl } from "@/lib/urls";
 import { SITES_TAG, siteTag } from "@/lib/sites-cache";
 import { storeImage, UploadError } from "@/lib/storage";
 
@@ -73,14 +84,16 @@ async function authorize(siteId: string) {
   if (!site || !(await canEditSite(db, user.id, siteId, user.isPlatformAdmin))) return { error: "forbidden" as const };
   // Demo sites are a public playground: only platform admins can really change them.
   if (site.isDemo && !user.isPlatformAdmin) return { error: "demo" as const };
-  return { db, site };
+  return { db, site, user };
 }
 
 export async function saveSite(siteId: string, content: unknown): Promise<SaveResult> {
   const auth = await authorize(siteId);
   if ("error" in auth) return { ok: false, reason: auth.error! };
   try {
-    await updateSiteContent(auth.db, siteId, content);
+    // Owners change content only; structure and style stay as the admin designed them.
+    const next = auth.user.isPlatformAdmin ? content : applyOwnerEdits(auth.site.content, validateContent(content));
+    await updateSiteContent(auth.db, siteId, next);
   } catch (error) {
     if (error instanceof SiteValidationError) return { ok: false, reason: "invalid", issues: error.issues };
     console.error(error);
@@ -93,24 +106,73 @@ export async function saveSite(siteId: string, content: unknown): Promise<SaveRe
 
 export type UploadResult = { ok: true; url: string } | { ok: false; message: string };
 
-export async function uploadImage(siteId: string, formData: FormData): Promise<UploadResult> {
-  const auth = await authorize(siteId);
-  if ("error" in auth) {
-    return {
-      ok: false,
-      message:
-        auth.error === "demo"
-          ? "Nel sito dimostrativo le foto non si possono caricare."
-          : "Non hai accesso a questo sito.",
-    };
+/** `siteId` null = an image for a site not created yet (configurator, platform admins only). */
+export async function uploadImage(siteId: string | null, formData: FormData): Promise<UploadResult> {
+  if (siteId === null) {
+    const user = await getCurrentUser();
+    if (!user?.isPlatformAdmin) return { ok: false, message: "Solo gli amministratori possono caricare foto qui." };
+  } else {
+    const auth = await authorize(siteId);
+    if ("error" in auth) {
+      return {
+        ok: false,
+        message:
+          auth.error === "demo"
+            ? "Nel sito dimostrativo le foto non si possono caricare."
+            : "Non hai accesso a questo sito.",
+      };
+    }
   }
   const file = formData.get("file");
   if (!(file instanceof File)) return { ok: false, message: "Nessun file selezionato." };
   try {
-    return { ok: true, url: await storeImage(siteId, file) };
+    return { ok: true, url: await storeImage(siteId ?? "bozze", file) };
   } catch (error) {
     if (error instanceof UploadError) return { ok: false, message: error.message };
     console.error(error);
     return { ok: false, message: "Caricamento non riuscito. Riprova." };
+  }
+}
+
+export type CreateSiteResult =
+  { ok: true; id: string; url: string } | { ok: false; message: string; issues?: { path: string; message: string }[] };
+
+const createSiteInput = z.object({
+  slug: z.string(),
+  ownerEmail: z.email("Email del titolare non valida").optional(),
+  domain: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .regex(/^(?!-)[a-z0-9-]+(\.[a-z0-9-]+)+$/, "Dominio non valido")
+    .optional(),
+});
+
+/** Publishes a site designed in the configurator. Platform admins only. */
+export async function createSiteFromStudio(
+  input: { slug: string; ownerEmail?: string; domain?: string },
+  content: unknown,
+): Promise<CreateSiteResult> {
+  const user = await requireUser();
+  if (!user.isPlatformAdmin) return { ok: false, message: "Solo gli amministratori possono creare siti." };
+  const parsed = createSiteInput.safeParse(input);
+  if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
+  const contentCheck = siteContentSchema.safeParse(upgradeContent(content));
+  if (!contentCheck.success) {
+    return {
+      ok: false,
+      message: "Il sito ha dei campi da sistemare.",
+      issues: contentCheck.error.issues.map((i) => ({ path: i.path.join("."), message: i.message })),
+    };
+  }
+  try {
+    const site = await createSite(await getDb(), { ...parsed.data, content: contentCheck.data });
+    updateTag(SITES_TAG);
+    return { ok: true, id: site.id, url: publicSiteUrl(site) };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "";
+    if (/unique|duplicate/i.test(message)) return { ok: false, message: "Esiste già un sito con questo indirizzo." };
+    if (error instanceof z.ZodError) return { ok: false, message: error.issues[0].message };
+    return { ok: false, message: message || "Creazione non riuscita." };
   }
 }

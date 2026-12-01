@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { beforeAll, describe, expect, it } from "vitest";
 import { DEMO_SITES } from "@/content/demo";
 import { createLocalDb, type Db } from "@/db";
@@ -43,7 +44,7 @@ describe("sites", () => {
     await expect(createSite(db, { slug: "Bad Slug", content: DEMO_SITES[0].content })).rejects.toThrow();
   });
 
-  it("validates content on update and keeps the sector fixed", async () => {
+  it("validates content on update", async () => {
     const site = (await findSiteByKey(db, "mulino-vecchio"))!;
     const updated = await updateSiteContent(db, site.id, { ...site.content, name: "Il Mulino" });
     expect(updated.content.name).toBe("Il Mulino");
@@ -51,7 +52,11 @@ describe("sites", () => {
     await expect(updateSiteContent(db, site.id, { ...site.content, name: "" })).rejects.toBeInstanceOf(
       SiteValidationError,
     );
-    await expect(updateSiteContent(db, site.id, DEMO_SITES[2].content)).rejects.toThrow(/settore/i);
+    // Content saved by the first version is upgraded on the way in.
+    const v1 = JSON.parse(readFileSync("tests/fixtures/v1-site.json", "utf8"));
+    const upgraded = await updateSiteContent(db, site.id, v1);
+    expect(upgraded.content.version).toBe(2);
+    expect((await findSiteByKey(db, "mulino-vecchio"))?.content.name).toBe("Vecchio Sito");
   });
 
   it("scopes editable sites to memberships", async () => {
