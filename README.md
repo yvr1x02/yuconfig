@@ -4,6 +4,8 @@
 
 Strumento per creare e gestire i siti di attività locali: ristoranti, bar, negozi, parrucchieri ed estetisti, B&B, artigiani. È un'unica app Next.js che serve molti siti, uno per sottodominio o dominio: un configuratore a blocchi per comporli e pubblicarli, un pannello semplice perché il titolare li aggiorni dal telefono.
 
+Si prova in locale con due comandi, senza configurare niente e con sette siti dimostrativi già pronti ([Avvio in locale](#avvio-in-locale)).
+
 ![Il configuratore: a sinistra le impostazioni della sezione selezionata, a destra l'anteprima dal vivo con la barra delle azioni](docs/screenshots/configurator.png)
 
 ![Quattro siti demo su telefono, ognuno con struttura, palette e caratteri diversi](docs/screenshots/sites-mobile.png)
@@ -94,6 +96,10 @@ Un esempio pronto è in `examples/osteria-di-prova.json`.
 
 > **Nota sul piano Hobby di Vercel:** è solo per uso non commerciale. Per la demo e il portfolio va bene; per i siti di clienti paganti serve il piano Pro (o un altro hosting).
 
+## Com'è fatto
+
+Next.js 16 (App Router, Cache Components), React 19, TypeScript, Tailwind CSS v4, Drizzle su Postgres (Neon in produzione, PGlite in locale), Zod 4, Vitest e Playwright.
+
 ## Struttura
 
 ```
@@ -124,7 +130,12 @@ tests/                 test Vitest
 
 ## Decisioni
 
-Le scelte principali sono in [`docs/adr`](docs/adr): un solo schema per tutto, multi-sito con proxy e cache per sito, PGlite in locale, accesso con link via email, template con container query, pagina a blocchi con stile separato.
+- [0001](docs/adr/0001-schema-unico-dei-contenuti.md): un solo schema per siti, configuratore e pannello
+- [0002](docs/adr/0002-multi-sito-con-proxy-e-cache.md): multi-sito con proxy e cache per sito
+- [0003](docs/adr/0003-pglite-in-locale-neon-in-produzione.md): PGlite in locale, Neon in produzione
+- [0004](docs/adr/0004-accesso-con-link-via-email.md): accesso con link via email
+- [0005](docs/adr/0005-template-con-container-query.md): template con container query, anteprima senza iframe
+- [0006](docs/adr/0006-pagina-a-blocchi-e-stile-separato.md): pagina a blocchi, stile separato dalla struttura
 
 ## Personalizzare
 
